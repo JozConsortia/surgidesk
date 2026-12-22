@@ -10,6 +10,8 @@ export interface AppState {
 
 export const AppContext = createContext<AppState | null>(null);
 
+export const useIsDoctor = () => useApp().user.role === "doctor";
+
 export function useApp(): AppState {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error("useApp must be used inside the logged-in app");

@@ -1,4 +1,6 @@
 import { Router } from "express";
+import type { Response } from "express";
+import { isDoctor, requireDoctor } from "../auth.js";
 import { all, get, insert, run, transaction, update, type Row } from "../db.js";
 import { patientSchema } from "../schemas.js";
 import { audit, HttpError, idParam, notFound, parse } from "../util.js";
@@ -12,9 +14,17 @@ function age(dob: string | null): number | null {
   return t.getFullYear() - y - (t.getMonth() + 1 < m || (t.getMonth() + 1 === m && t.getDate() < d) ? 1 : 0);
 }
 
-export function patientOut(row: Row) {
+// Medical background is the doctor's: the assistant neither sees nor changes it.
+const CLINICAL_FIELDS = ["allergies", "chronic_conditions", "current_medications"];
+
+function forRole(res: Response, data: Row): Row {
+  if (isDoctor(res)) return data;
+  return Object.fromEntries(Object.entries(data).filter(([key]) => !CLINICAL_FIELDS.includes(key)));
+}
+
+export function patientOut(res: Response, row: Row) {
   return {
-    ...row,
+    ...forRole(res, row),
     full_name: `${row.first_name} ${row.last_name}`,
     age: age(row.date_of_birth as string | null),
   };
@@ -38,22 +48,22 @@ patientsRouter.get("/", (req, res) => {
         { q: `%${q}%` },
       )
     : all("SELECT * FROM patients ORDER BY last_name, first_name");
-  res.json(rows.map(patientOut));
+  res.json(rows.map((row) => patientOut(res, row)));
 });
 
 patientsRouter.post("/", (req, res) => {
   const data = parse(patientSchema, req.body);
   const id = transaction(() => {
-    const newId = insert("patients", data);
+    const newId = insert("patients", forRole(res, data));
     update("patients", newId, { file_number: `P${String(newId).padStart(5, "0")}` });
     audit(res, "create", "patient", newId, `${data.first_name} ${data.last_name}`);
     return newId;
   });
-  res.status(201).json(patientOut(loadPatient(id)));
+  res.status(201).json(patientOut(res, loadPatient(id)));
 });
 
 patientsRouter.get("/:id", (req, res) => {
-  res.json(patientOut(loadPatient(idParam(req.params.id))));
+  res.json(patientOut(res, loadPatient(idParam(req.params.id))));
 });
 
 patientsRouter.put("/:id", (req, res) => {
@@ -61,13 +71,13 @@ patientsRouter.put("/:id", (req, res) => {
   loadPatient(id);
   const data = parse(patientSchema, req.body);
   transaction(() => {
-    update("patients", id, data);
+    update("patients", id, forRole(res, data));
     audit(res, "update", "patient", id, `${data.first_name} ${data.last_name}`);
   });
-  res.json(patientOut(loadPatient(id)));
+  res.json(patientOut(res, loadPatient(id)));
 });
 
-patientsRouter.delete("/:id", (req, res) => {
+patientsRouter.delete("/:id", requireDoctor, (req, res) => {
   const id = idParam(req.params.id);
   const p = loadPatient(id);
   const linked = get<{ n: number }>(

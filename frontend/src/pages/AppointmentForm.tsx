@@ -4,6 +4,7 @@ import { api } from "../api";
 import { ErrorBox, Input, Section, Select, TextArea, opts } from "../components/Fields";
 import PatientSelect from "../components/PatientSelect";
 import { todayISO, toLocalInput } from "../format";
+import { useIsDoctor } from "../context";
 import type { Appointment } from "../types";
 import { toForm, useForm } from "../useForm";
 
@@ -11,6 +12,7 @@ export default function AppointmentForm() {
   const { id } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const isDoctor = useIsDoctor();
   const { form, setForm, set } = useForm({
     patient_id: params.get("patient_id") ?? "",
     start_time: `${todayISO()}T09:00`,
@@ -33,7 +35,7 @@ export default function AppointmentForm() {
     e.preventDefault();
     try {
       await api(id ? `/appointments/${id}` : "/appointments", { method: id ? "PUT" : "POST", body: form });
-      navigate("/appointments");
+      navigate(isDoctor ? "/appointments" : "/front-desk");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -54,7 +56,7 @@ export default function AppointmentForm() {
       <header className="page-head">
         <h1>{id ? "Appointment" : "New appointment"}</h1>
         <div className="actions">
-          {id && <button type="button" className="btn danger-outline" onClick={remove}>Delete</button>}
+          {id && isDoctor && <button type="button" className="btn danger-outline" onClick={remove}>Delete</button>}
           {form.patient_id && <Link className="btn" to={`/patients/${form.patient_id}`}>Patient file</Link>}
           <button type="button" className="btn" onClick={() => navigate(-1)}>Cancel</button>
           <button className="btn primary">Save</button>
@@ -71,7 +73,7 @@ export default function AppointmentForm() {
           <Select label="Status" value={form.status} onChange={set("status")}
             options={opts(["booked", "arrived", "completed", "cancelled", "no_show"])} />
           <Input label="Reason for visit" value={form.reason} onChange={set("reason")} />
-          <TextArea label="Notes" value={form.notes} onChange={set("notes")} />
+          <TextArea label="Booking notes (visible to the front desk)" value={form.notes} onChange={set("notes")} />
         </div>
       </Section>
     </form>

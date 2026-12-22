@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireDoctor } from "../auth.js";
 import { all, get, transaction, update } from "../db.js";
 import { settingsSchema } from "../schemas.js";
 import { audit, parse, round2, todayISO } from "../util.js";
@@ -10,7 +11,7 @@ const APPOINTMENTS = `SELECT a.*, p.first_name || ' ' || p.last_name AS patient_
 
 const INVOICE_TOTAL = "(SELECT COALESCE(SUM(quantity * unit_price), 0) FROM invoice_items WHERE invoice_id = i.id)";
 
-miscRouter.get("/dashboard", (_req, res) => {
+miscRouter.get("/dashboard", requireDoctor, (_req, res) => {
   const today = todayISO();
   const tomorrow = todayISO(1);
   const nextWeek = todayISO(8);
@@ -51,7 +52,7 @@ miscRouter.get("/settings", (_req, res) => {
   res.json(get("SELECT * FROM practice_settings WHERE id = 1"));
 });
 
-miscRouter.put("/settings", (req, res) => {
+miscRouter.put("/settings", requireDoctor, (req, res) => {
   const data = parse(settingsSchema, req.body);
   transaction(() => {
     update("practice_settings", 1, data);
@@ -60,7 +61,7 @@ miscRouter.put("/settings", (req, res) => {
   res.json(get("SELECT * FROM practice_settings WHERE id = 1"));
 });
 
-miscRouter.get("/audit", (req, res) => {
+miscRouter.get("/audit", requireDoctor, (req, res) => {
   const limit = Math.min(Number(req.query.limit) || 200, 1000);
   res.json(all("SELECT * FROM audit_log ORDER BY id DESC LIMIT :limit", { limit }));
 });

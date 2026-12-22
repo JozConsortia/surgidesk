@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { all, get, insert, run, transaction, update } from "../db.js";
-import { appointmentSchema } from "../schemas.js";
-import { audit, idParam, notFound, parse } from "../util.js";
+import { requireDoctor } from "../auth.js";
+import { all, get, insert, run, transaction, update, type Row } from "../db.js";
+import { appointmentSchema, deskSchema } from "../schemas.js";
+import { audit, idParam, notFound, nowISO, parse } from "../util.js";
 import { loadPatient } from "./patients.js";
 
 export const appointmentsRouter = Router();
@@ -13,6 +14,12 @@ export function loadAppointment(id: number) {
   const row = get(`${SELECT} WHERE a.id = :id`, { id });
   if (!row) throw notFound("Appointment");
   return row;
+}
+
+/** Arrival time follows the status: set on arrival, cleared if the patient turns out not to be here. */
+function arrival(status: string, existing?: Row): Row {
+  if (status === "arrived") return { arrived_at: existing?.arrived_at ?? nowISO() };
+  return status === "completed" ? {} : { arrived_at: null };
 }
 
 appointmentsRouter.get("/", (req, res) => {
@@ -39,7 +46,7 @@ appointmentsRouter.post("/", (req, res) => {
   const data = parse(appointmentSchema, req.body);
   const p = loadPatient(data.patient_id);
   const id = transaction(() => {
-    const newId = insert("appointments", data);
+    const newId = insert("appointments", { ...data, ...arrival(data.status) });
     audit(res, "create", "appointment", newId, `${p.first_name} ${p.last_name} ${data.start_time}`);
     return newId;
   });
@@ -52,17 +59,31 @@ appointmentsRouter.get("/:id", (req, res) => {
 
 appointmentsRouter.put("/:id", (req, res) => {
   const id = idParam(req.params.id);
-  loadAppointment(id);
+  const existing = loadAppointment(id);
   const data = parse(appointmentSchema, req.body);
   loadPatient(data.patient_id);
+  // A new day or patient needs a fresh reminder call and medical aid check.
+  const moved = data.patient_id !== existing.patient_id || data.start_time !== existing.start_time;
+  const reset = moved ? { confirmed: 0, cover_status: "unchecked", cover_reference: null } : {};
   transaction(() => {
-    update("appointments", id, data);
+    update("appointments", id, { ...data, ...arrival(data.status, existing), ...reset });
     audit(res, "update", "appointment", id, `status=${data.status}`);
   });
   res.json(loadAppointment(id));
 });
 
-appointmentsRouter.delete("/:id", (req, res) => {
+appointmentsRouter.patch("/:id/desk", (req, res) => {
+  const id = idParam(req.params.id);
+  const existing = loadAppointment(id);
+  const data = parse(deskSchema, req.body);
+  transaction(() => {
+    update("appointments", id, { ...data, ...(data.status ? arrival(data.status, existing) : {}) });
+    audit(res, "update", "appointment", id, Object.entries(data).map(([k, v]) => `${k}=${v}`).join(" "));
+  });
+  res.json(loadAppointment(id));
+});
+
+appointmentsRouter.delete("/:id", requireDoctor, (req, res) => {
   const id = idParam(req.params.id);
   const a = loadAppointment(id);
   transaction(() => {

@@ -1,13 +1,15 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, useApi } from "../api";
 import { ErrorBox, Input, Section, TextArea } from "../components/Fields";
-import { useApp } from "../context";
+import Staff from "../components/Staff";
+import { useApp, useIsDoctor } from "../context";
 import { fmtDateTime } from "../format";
 import type { AuditEntry } from "../types";
 import { toForm, useForm } from "../useForm";
 
 export default function Settings() {
   const { settings, refreshSettings } = useApp();
+  const isDoctor = useIsDoctor();
   const { form, setForm, set } = useForm(toForm(settings));
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +18,7 @@ export default function Settings() {
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const [pwError, setPwError] = useState<string | null>(null);
 
-  const audit = useApi<AuditEntry[]>("/audit?limit=100");
+  const audit = useApi<AuditEntry[]>(isDoctor ? "/audit?limit=100" : null);
 
   useEffect(() => setForm(toForm(settings)), [settings, setForm]);
 
@@ -58,7 +60,7 @@ export default function Settings() {
     <>
       <header className="page-head"><h1>Settings</h1></header>
 
-      <form onSubmit={saveSettings}>
+      {isDoctor && <form onSubmit={saveSettings}>
         <Section title="Practice details (used on printed documents)" actions={<button className="btn primary">Save</button>}>
           <ErrorBox error={error} />
           {msg && <div className="success">{msg}</div>}
@@ -75,7 +77,9 @@ export default function Settings() {
             <TextArea label="Invoice footer" value={form.invoice_footer} onChange={set("invoice_footer")} rows={2} />
           </div>
         </Section>
-      </form>
+      </form>}
+
+      {isDoctor && <Staff onChange={audit.reload} />}
 
       <form onSubmit={changePassword}>
         <Section title="Change password" actions={<button className="btn primary">Change password</button>}>
@@ -89,7 +93,7 @@ export default function Settings() {
         </Section>
       </form>
 
-      <Section title="Audit trail (last 100 changes)">
+      {isDoctor && <Section title="Audit trail (last 100 changes)">
         <table>
           <thead><tr><th>When</th><th>User</th><th>Action</th><th>Record</th><th>Details</th></tr></thead>
           <tbody>
@@ -104,7 +108,7 @@ export default function Settings() {
             ))}
           </tbody>
         </table>
-      </Section>
+      </Section>}
     </>
   );
 }

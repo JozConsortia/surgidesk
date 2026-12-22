@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useApi } from "../api";
 import { ErrorBox, Loading } from "../components/Fields";
+import { useIsDoctor } from "../context";
 import type { Patient } from "../types";
 
 export default function Patients() {
   const navigate = useNavigate();
+  const isDoctor = useIsDoctor();
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
 
@@ -41,7 +43,7 @@ export default function Patients() {
                 <th>Age / Sex</th>
                 <th>Phone</th>
                 <th>Medical aid</th>
-                <th>Allergies</th>
+                {isDoctor && <th>Allergies</th>}
               </tr>
             </thead>
             <tbody>
@@ -52,7 +54,7 @@ export default function Patients() {
                   <td>{p.age ?? "—"} {p.sex ? `/ ${p.sex}` : ""}</td>
                   <td>{p.phone ?? "—"}</td>
                   <td>{p.medical_aid_name ?? "—"}</td>
-                  <td>{p.allergies ? <span className="alert-text">{p.allergies}</span> : <span className="muted">None recorded</span>}</td>
+                  {isDoctor && <td>{p.allergies ? <span className="alert-text">{p.allergies}</span> : <span className="muted">None recorded</span>}</td>}
                 </tr>
               ))}
               {data?.length === 0 && (

@@ -10,17 +10,33 @@ SurgiDesk keeps a solo doctor's records in one place: patient files, appointment
 | Module | What it does |
 |---|---|
 | Dashboard | Shows today's appointments, the coming week, the amount invoiced this month, and outstanding invoices |
+| Front desk | The assistant's home screen for any day: check-in and waiting times, reminder calls, medical aid checks with a reference number, what each patient owes, and a cash-up of payments by method. Refreshes every 30 seconds |
 | Patients | Patient files with automatic file numbers (P00001…). Holds SA ID, medical aid scheme and number, allergies (shown as a red banner), conditions, medications and an emergency contact |
 | Clinical notes | SOAP notes (history, examination, assessment, plan) for each patient |
 | Appointments | Weekly view grouped by day. Each visit has a type (consultation, follow-up, procedure, other) and a status (booked → arrived → completed / no-show) |
-| Billing | Invoices with numbered line items (INV-2026-00001) and a tariff code for each line, plus payments, balances, and draft → issued → paid |
+| Billing | Invoices with numbered line items (INV-2026-00001) and a tariff code for each line, plus payments (cash, card, EFT, medical aid) with who received them, balances, and draft → issued → paid |
 | Printing | **Invoice** on the practice letterhead, with BHF practice number and banking details. Use "Print / Save as PDF" |
-| Settings | Practice letterhead details, banking details, currency, password change, and the audit trail |
+| Settings | Practice letterhead details, banking details, currency, front-desk logins, password change, and the audit trail |
+
+### Who can do what
+The doctor adds a login for each assistant under **Settings → Front-desk assistants**. The server enforces these limits, not only the screens.
+
+| | Doctor | Assistant |
+|---|---|---|
+| Register patients; edit contact, medical aid and emergency details | ✓ | ✓ |
+| Book, reschedule, check in and cancel appointments | ✓ | ✓ |
+| Create and issue invoices, record payments, cash-up | ✓ | ✓ |
+| Clinical notes, allergies, conditions, medications | ✓ | – |
+| Cancel invoices, remove payments, delete patients or appointments | ✓ | – |
+| Dashboard, practice details, logins, audit trail | ✓ | – |
+
+The assistant can read an appointment's reason and booking notes, so keep clinical detail in the clinical notes.
 
 ### Record-keeping rules the system enforces
 - Patients who have any clinical or billing record can't be deleted.
 - Once an invoice is issued, its line items and patient are locked. Cancel it and create a new one instead.
-- Only draft invoices can be deleted. When an issued invoice is fully paid, it is marked **paid** automatically.
+- The amount paid on an invoice is always the sum of its recorded payments, dated the day they are entered.
+- Only draft invoices without payments can be deleted. When an issued invoice is fully paid, it is marked **paid** automatically.
 - Every create, update and delete is written to the audit trail, along with who did it and when.
 
 ## Running it
@@ -63,7 +79,6 @@ The data is stored in `server/surgidesk.db`. **Back this file up regularly**, fo
 - Amounts are stored as decimal numbers. That's fine for a single practice, but switch to whole cents if you add VAT or accounting exports.
 
 ## Ideas for later
-- An assistant or receptionist login with limited permissions
 - SMS or email appointment reminders
 - File uploads (scans, signed consent forms, pathology results)
 - Referral letters and sick notes generated from templates

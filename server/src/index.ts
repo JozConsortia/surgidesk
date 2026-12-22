@@ -1,12 +1,14 @@
 import cors from "cors";
 import express, { type NextFunction, type Request, type Response } from "express";
-import { requireAuth, seedDefaultUser } from "./auth.js";
+import { requireAuth, requireDoctor, seedDefaultUser } from "./auth.js";
 import { appointmentsRouter } from "./routes/appointments.js";
 import { authRouter } from "./routes/auth.js";
+import { frontdeskRouter } from "./routes/frontdesk.js";
 import { invoicesRouter } from "./routes/invoices.js";
 import { miscRouter } from "./routes/misc.js";
 import { notesRouter } from "./routes/notes.js";
 import { patientsRouter } from "./routes/patients.js";
+import { staffRouter } from "./routes/staff.js";
 import { HttpError } from "./util.js";
 
 seedDefaultUser();
@@ -22,7 +24,9 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRouter);
 app.use("/api/patients", requireAuth, patientsRouter);
 app.use("/api/appointments", requireAuth, appointmentsRouter);
-app.use("/api/notes", requireAuth, notesRouter);
+app.use("/api/notes", requireAuth, requireDoctor, notesRouter);
+app.use("/api/staff", requireAuth, requireDoctor, staffRouter);
+app.use("/api/frontdesk", requireAuth, frontdeskRouter);
 app.use("/api/invoices", requireAuth, invoicesRouter);
 app.use("/api", requireAuth, miscRouter);
 

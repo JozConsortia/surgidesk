@@ -6,6 +6,7 @@ import Layout from "./components/Layout";
 import type { PracticeSettings, User } from "./types";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
+import FrontDesk from "./pages/FrontDesk";
 import Patients from "./pages/Patients";
 import PatientForm from "./pages/PatientForm";
 import PatientDetail from "./pages/PatientDetail";
@@ -62,18 +63,21 @@ export default function App() {
     );
   }
 
+  const isDoctor = user.role === "doctor";
+
   return (
     <AppContext.Provider value={{ user, settings, refreshSettings, logout }}>
       <Routes>
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route element={<Layout />}>
-          <Route index element={<Dashboard />} />
+          <Route index element={isDoctor ? <Dashboard /> : <Navigate to="/front-desk" replace />} />
+          <Route path="front-desk" element={<FrontDesk />} />
           <Route path="patients" element={<Patients />} />
           <Route path="patients/new" element={<PatientForm />} />
           <Route path="patients/:id" element={<PatientDetail />} />
           <Route path="patients/:id/edit" element={<PatientForm />} />
-          <Route path="patients/:patientId/notes/new" element={<NoteForm />} />
-          <Route path="notes/:noteId" element={<NoteForm />} />
+          {isDoctor && <Route path="patients/:patientId/notes/new" element={<NoteForm />} />}
+          {isDoctor && <Route path="notes/:noteId" element={<NoteForm />} />}
           <Route path="appointments" element={<Appointments />} />
           <Route path="appointments/new" element={<AppointmentForm />} />
           <Route path="appointments/:id" element={<AppointmentForm />} />

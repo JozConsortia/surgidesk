@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, useApi } from "../api";
 import { Badge, ErrorBox, Loading, Section } from "../components/Fields";
-import { useApp } from "../context";
+import { useApp, useIsDoctor } from "../context";
 import { fmtDate, fmtDateTime, fmtMoney, label } from "../format";
 import type { Appointment, ClinicalNote, Invoice, Patient } from "../types";
 
@@ -12,11 +12,14 @@ export default function PatientDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { settings } = useApp();
-  const [tab, setTab] = useState<Tab>("notes");
+  const isDoctor = useIsDoctor();
+  const [params] = useSearchParams();
+  const tabs: Tab[] = isDoctor ? ["notes", "appointments", "invoices"] : ["appointments", "invoices"];
+  const [tab, setTab] = useState<Tab>(tabs.find((t) => t === params.get("tab")) ?? tabs[0]);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const patient = useApi<Patient>(`/patients/${id}`);
-  const notes = useApi<ClinicalNote[]>(`/notes?patient_id=${id}`);
+  const notes = useApi<ClinicalNote[]>(isDoctor ? `/notes?patient_id=${id}` : null);
   const appointments = useApi<Appointment[]>(`/appointments?patient_id=${id}`);
   const invoices = useApi<Invoice[]>(`/invoices?patient_id=${id}`);
 
@@ -51,7 +54,7 @@ export default function PatientDetail() {
         </div>
         <div className="actions">
           <Link className="btn" to={`/patients/${p.id}/edit`}>Edit</Link>
-          <button className="btn danger-outline" onClick={remove}>Delete</button>
+          {isDoctor && <button className="btn danger-outline" onClick={remove}>Delete</button>}
         </div>
       </header>
       <ErrorBox error={actionError} />
@@ -74,16 +77,18 @@ export default function PatientDetail() {
             <dt>Member no.</dt><dd>{p.medical_aid_number ?? "—"}</dd>
           </dl>
         </Section>
-        <Section title="Medical background">
-          <dl>
-            <dt>Conditions</dt><dd className="pre">{p.chronic_conditions ?? "—"}</dd>
-            <dt>Medications</dt><dd className="pre">{p.current_medications ?? "—"}</dd>
-          </dl>
-        </Section>
+        {isDoctor && (
+          <Section title="Medical background">
+            <dl>
+              <dt>Conditions</dt><dd className="pre">{p.chronic_conditions ?? "—"}</dd>
+              <dt>Medications</dt><dd className="pre">{p.current_medications ?? "—"}</dd>
+            </dl>
+          </Section>
+        )}
       </div>
 
       <div className="tabs">
-        {(["notes", "appointments", "invoices"] as Tab[]).map((t) => (
+        {tabs.map((t) => (
           <button key={t} className={tab === t ? "active" : ""} onClick={() => setTab(t)}>
             {label(t)} <span className="count">{counts[t]}</span>
           </button>

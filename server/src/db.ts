@@ -9,7 +9,9 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   full_name TEXT NOT NULL,
-  password_hash TEXT NOT NULL
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'assistant',
+  active INTEGER NOT NULL DEFAULT 1
 );
 
 CREATE TABLE IF NOT EXISTS practice_settings (
@@ -39,7 +41,11 @@ CREATE TABLE IF NOT EXISTS appointments (
   duration_minutes INTEGER NOT NULL DEFAULT 30,
   appointment_type TEXT NOT NULL DEFAULT 'consultation',
   status TEXT NOT NULL DEFAULT 'booked',
-  reason TEXT, notes TEXT
+  reason TEXT, notes TEXT,
+  confirmed INTEGER NOT NULL DEFAULT 0,
+  arrived_at TEXT,
+  cover_status TEXT NOT NULL DEFAULT 'unchecked',
+  cover_reference TEXT
 );
 
 CREATE TABLE IF NOT EXISTS clinical_notes (
@@ -71,6 +77,18 @@ CREATE TABLE IF NOT EXISTS invoice_items (
   unit_price REAL NOT NULL DEFAULT 0
 );
 
+-- Every payment received. invoices.amount_paid is kept equal to the sum of these.
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+  paid_on TEXT NOT NULL,
+  amount REAL NOT NULL,
+  method TEXT NOT NULL,
+  reference TEXT,
+  received_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY,
   timestamp TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
@@ -83,9 +101,36 @@ CREATE TABLE IF NOT EXISTS audit_log (
 
 CREATE INDEX IF NOT EXISTS idx_appt_start ON appointments(start_time);
 CREATE INDEX IF NOT EXISTS idx_invoice_patient ON invoices(patient_id);
+CREATE INDEX IF NOT EXISTS idx_payment_invoice ON payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_payment_date ON payments(paid_on);
 
 INSERT OR IGNORE INTO practice_settings (id) VALUES (1);
 `);
+
+/** Upgrade databases created before the front-desk assistant was added. */
+function migrate() {
+  const has = (table: string, column: string) =>
+    db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+
+  if (!has("users", "role")) {
+    // Every login that existed before roles is the doctor's.
+    db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'assistant';
+             ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+             UPDATE users SET role = 'doctor';`);
+  }
+  if (!has("appointments", "confirmed")) {
+    db.exec(`ALTER TABLE appointments ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE appointments ADD COLUMN arrived_at TEXT;
+             ALTER TABLE appointments ADD COLUMN cover_status TEXT NOT NULL DEFAULT 'unchecked';
+             ALTER TABLE appointments ADD COLUMN cover_reference TEXT;`);
+  }
+  // Carry over amounts recorded before payments were itemised.
+  db.exec(`INSERT INTO payments (invoice_id, paid_on, amount, method, reference, received_by)
+           SELECT id, issue_date, amount_paid, 'other', 'Recorded before payment history', 'system'
+           FROM invoices i
+           WHERE amount_paid > 0 AND NOT EXISTS (SELECT 1 FROM payments WHERE invoice_id = i.id)`);
+}
+transaction(migrate);
 
 export type Row = Record<string, unknown>;
 

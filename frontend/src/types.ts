@@ -2,6 +2,14 @@ export interface User {
   id: number;
   username: string;
   full_name: string;
+  role: "doctor" | "assistant";
+}
+
+export interface StaffMember {
+  id: number;
+  username: string;
+  full_name: string;
+  active: number;
 }
 
 export interface PracticeSettings {
@@ -32,9 +40,10 @@ export interface Patient {
   address: string | null;
   medical_aid_name: string | null;
   medical_aid_number: string | null;
-  allergies: string | null;
-  chronic_conditions: string | null;
-  current_medications: string | null;
+  // Only sent to the doctor
+  allergies?: string | null;
+  chronic_conditions?: string | null;
+  current_medications?: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   created_at: string;
@@ -50,6 +59,36 @@ export interface Appointment {
   status: string;
   reason: string | null;
   notes: string | null;
+  confirmed: number;
+  arrived_at: string | null;
+  cover_status: string;
+  cover_reference: string | null;
+}
+
+/** An appointment with what the front desk needs to know about the patient. */
+export interface DeskAppointment extends Appointment {
+  file_number: string | null;
+  phone: string | null;
+  medical_aid_name: string | null;
+  medical_aid_number: string | null;
+  balance: number;
+}
+
+export interface Payment {
+  id: number;
+  invoice_id: number;
+  paid_on: string;
+  amount: number;
+  method: string;
+  reference: string | null;
+  received_by: string;
+  created_at: string;
+}
+
+export interface FrontDeskDay {
+  date: string;
+  appointments: DeskAppointment[];
+  payments: (Payment & { invoice_number: string | null; patient_name: string })[];
 }
 
 export interface ClinicalNote {
@@ -85,6 +124,7 @@ export interface Invoice {
   items: InvoiceItem[];
   total: number;
   balance: number;
+  payments?: Payment[];
 }
 
 export interface Dashboard {

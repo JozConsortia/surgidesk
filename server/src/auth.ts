@@ -13,6 +13,8 @@ export interface User {
   username: string;
   full_name: string;
   password_hash: string;
+  role: "doctor" | "assistant";
+  active: number;
 }
 
 export function hashPassword(password: string): string {
@@ -40,11 +42,19 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   try {
     const payload = jwt.verify(token, SECRET) as { sub: string };
     const user = get<User>("SELECT * FROM users WHERE id = :id", { id: Number(payload.sub) });
-    if (!user) throw new Error("user gone");
+    if (!user || !user.active) throw new Error("user gone or deactivated");
     res.locals.user = user;
   } catch {
     throw new HttpError(401, "Not authenticated");
   }
+  next();
+}
+
+export const isDoctor = (res: Response) => (res.locals.user as User | undefined)?.role === "doctor";
+
+/** Express middleware (after requireAuth): blocks everyone except the doctor. */
+export function requireDoctor(_req: Request, res: Response, next: NextFunction) {
+  if (!isDoctor(res)) throw new HttpError(403, "Only the doctor can do this.");
   next();
 }
 
@@ -57,6 +67,7 @@ export function seedDefaultUser() {
     username,
     full_name: process.env.DOCTOR_NAME ?? "Doctor",
     password_hash: hashPassword(password),
+    role: "doctor",
   });
   console.log(`Created first login "${username}". Change the password under Settings after signing in.`);
 }

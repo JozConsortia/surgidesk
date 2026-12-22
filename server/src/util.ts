@@ -23,7 +23,7 @@ export function parse<S extends ZodTypeAny>(schema: S, body: unknown): z.infer<S
   }
 }
 
-export function idParam(value: string | undefined): number {
+export function idParam(value: string | string[] | undefined): number {
   const id = Number(value);
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, "Invalid id");
   return id;
@@ -37,6 +37,13 @@ export function audit(res: Response, action: string, entity: string, entityId: n
     entity_id: entityId,
     summary: summary.slice(0, 300),
   });
+}
+
+/** Local date and time as yyyy-mm-ddThh:mm:ss. */
+export function nowISO(): string {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 19);
 }
 
 /** Local date as yyyy-mm-dd. */

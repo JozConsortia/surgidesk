@@ -20,6 +20,20 @@ export const changePasswordSchema = z.object({
   new_password: z.string().min(8, "must be at least 8 characters"),
 });
 
+const username = reqStr.pipe(z.string().regex(/^[A-Za-z0-9._-]{3,40}$/, "must be 3–40 letters, numbers, dots, dashes or underscores"));
+
+export const staffCreateSchema = z.object({
+  username,
+  full_name: reqStr,
+  password: z.string().min(8, "must be at least 8 characters"),
+});
+
+export const staffUpdateSchema = z.object({
+  full_name: reqStr.optional(),
+  active: z.boolean().optional(),
+  password: z.string().min(8, "must be at least 8 characters").optional(),
+});
+
 export const settingsSchema = z.object({
   practice_name: reqStr,
   doctor_name: optStr,
@@ -61,6 +75,16 @@ export const appointmentSchema = z.object({
   notes: optStr,
 });
 
+const appointmentStatus = appointmentSchema.shape.status.removeDefault();
+
+/** The quick actions on the front-desk screen; only the fields sent are changed. */
+export const deskSchema = z.object({
+  status: appointmentStatus.optional(),
+  confirmed: z.boolean().optional(),
+  cover_status: z.enum(["unchecked", "verified", "problem"]).optional(),
+  cover_reference: z.string().trim().max(200).nullable().optional(),
+});
+
 export const noteSchema = z.object({
   patient_id: id,
   note_date: reqDate,
@@ -83,9 +107,14 @@ export const invoiceSchema = z.object({
   issue_date: reqDate,
   due_date: optDate,
   status: z.enum(["draft", "issued", "paid", "cancelled"]).default("draft"),
-  amount_paid: z.preprocess((v) => blank(v) ?? 0, z.coerce.number().min(0)),
   notes: optStr,
   items: z.array(invoiceItemSchema).default([]),
+});
+
+export const paymentSchema = z.object({
+  amount: z.coerce.number().min(0.01, "must be more than 0"),
+  method: z.enum(["cash", "card", "eft", "medical_aid"]),
+  reference: optStr,
 });
 
 export type InvoiceInput = z.infer<typeof invoiceSchema>;
