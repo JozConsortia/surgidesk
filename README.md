@@ -1,0 +1,71 @@
+# SurgiDesk: practice management for a South African solo doctor
+
+SurgiDesk keeps a solo doctor's records in one place: patient files, appointments, clinical notes and billing. It prints invoices on the practice letterhead. Dates and amounts use South African formatting (R, en-ZA).
+
+- **Frontend:** React 19 + TypeScript + Vite (`frontend/`)
+- **Backend:** Express 5 + TypeScript, SQLite through Node's built-in `node:sqlite` (`server/`)
+
+## Modules
+
+| Module | What it does |
+|---|---|
+| Dashboard | Shows today's appointments, the coming week, the amount invoiced this month, and outstanding invoices |
+| Patients | Patient files with automatic file numbers (P00001…). Holds SA ID, medical aid scheme and number, allergies (shown as a red banner), conditions, medications and an emergency contact |
+| Clinical notes | SOAP notes (history, examination, assessment, plan) for each patient |
+| Appointments | Weekly view grouped by day. Each visit has a type (consultation, follow-up, procedure, other) and a status (booked → arrived → completed / no-show) |
+| Billing | Invoices with numbered line items (INV-2026-00001) and a tariff code for each line, plus payments, balances, and draft → issued → paid |
+| Printing | **Invoice** on the practice letterhead, with BHF practice number and banking details. Use "Print / Save as PDF" |
+| Settings | Practice letterhead details, banking details, currency, password change, and the audit trail |
+
+### Record-keeping rules the system enforces
+- Patients who have any clinical or billing record can't be deleted.
+- Once an invoice is issued, its line items and patient are locked. Cancel it and create a new one instead.
+- Only draft invoices can be deleted. When an issued invoice is fully paid, it is marked **paid** automatically.
+- Every create, update and delete is written to the audit trail, along with who did it and when.
+
+## Running it
+
+You need **Node.js 22.13 or newer**.
+
+```powershell
+# Terminal 1: API on http://localhost:8000
+cd server
+npm install
+npm run dev
+
+# Terminal 2: web app on http://localhost:5173
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173 and sign in with **doctor / changeme123**. Then do these two things first:
+1. **Settings → Change password**
+2. **Settings → Practice details.** Fill in the doctor's name, qualifications, practice number, address and banking details so they appear on printed documents.
+
+The data is stored in `server/surgidesk.db`. **Back this file up regularly**, for example by copying it to an external drive or cloud storage every day.
+
+## Configuration (environment variables for the server)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `8000` | API port |
+| `DATABASE_FILE` | `surgidesk.db` | Path of the SQLite database |
+| `JWT_SECRET` | *(placeholder)* | **Set a long random value in production** |
+| `TOKEN_HOURS` | `12` | How long a login lasts |
+| `DOCTOR_USERNAME` / `DOCTOR_PASSWORD` / `DOCTOR_NAME` | `doctor` / `changeme123` / `Doctor` | The first login, created when the database is first set up |
+| `CORS_ORIGINS` | `http://localhost:5173` | Allowed web origins |
+
+## Before using it with real patients
+- Set `JWT_SECRET`, change the default password, and serve the app over **HTTPS** if it can be reached from outside this computer.
+- Back up the database automatically.
+- Check your obligations under **POPIA** (health information is "special personal information") and the **HPCSA** record-keeping guidelines, which generally require keeping records for at least 6 years.
+- Amounts are stored as decimal numbers. That's fine for a single practice, but switch to whole cents if you add VAT or accounting exports.
+
+## Ideas for later
+- An assistant or receptionist login with limited permissions
+- SMS or email appointment reminders
+- File uploads (scans, signed consent forms, pathology results)
+- Referral letters and sick notes generated from templates
+- ICD-10 codes on invoice lines, and VAT once the practice is VAT-registered
+- Reports: monthly revenue, and income by medical aid

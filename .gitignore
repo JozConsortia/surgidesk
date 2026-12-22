@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Patient data: never commit the database
+*.db
+*.db-shm
+*.db-wal
+.env
