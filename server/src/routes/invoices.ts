@@ -90,7 +90,8 @@ invoicesRouter.post("/", (req, res) => {
     const number = `INV-${data.issue_date.slice(0, 4)}-${String(newId).padStart(5, "0")}`;
     update("invoices", newId, { invoice_number: number });
     writeItems(newId, items);
-    audit(res, "create", "invoice", newId, number);
+    const created = loadInvoice(newId);
+    audit(res, "create", "invoice", newId, `${number} ${created.patient_name}: ${created.status}, total ${created.total.toFixed(2)}`);
     return newId;
   });
   res.status(201).json(loadInvoice(id));
@@ -123,7 +124,9 @@ invoicesRouter.put("/:id", (req, res) => {
     if (after.status === "issued" && after.total > 0 && after.balance <= 0) {
       update("invoices", id, { status: "paid" });
     }
-    audit(res, "update", "invoice", id, `${existing.invoice_number} status=${data.status}`);
+    const saved = loadInvoice(id);
+    const change = saved.status === existing.status ? "details edited" : `${existing.status} → ${saved.status}`;
+    audit(res, "update", "invoice", id, `${existing.invoice_number} ${existing.patient_name}: ${change}, total ${saved.total.toFixed(2)}`);
   });
   res.json(loadInvoice(id));
 });
@@ -138,7 +141,7 @@ invoicesRouter.post("/:id/payments", (req, res) => {
   transaction(() => {
     const paymentId = insert("payments", { ...data, amount, invoice_id: id, paid_on: todayISO(), received_by: res.locals.user.username });
     syncPaid(id);
-    audit(res, "create", "payment", paymentId, `${inv.invoice_number} ${data.method} ${amount.toFixed(2)}`);
+    audit(res, "create", "payment", paymentId, `${inv.invoice_number} ${inv.patient_name}: ${amount.toFixed(2)} by ${data.method.replace("_", " ")}`);
   });
   res.status(201).json(loadInvoice(id));
 });
@@ -152,7 +155,7 @@ invoicesRouter.delete("/:id/payments/:paymentId", requireDoctor, (req, res) => {
   transaction(() => {
     run("DELETE FROM payments WHERE id = :paymentId", { paymentId });
     syncPaid(id);
-    audit(res, "delete", "payment", paymentId, `${inv.invoice_number} ${payment.method} ${Number(payment.amount).toFixed(2)} received by ${payment.received_by}`);
+    audit(res, "delete", "payment", paymentId, `${inv.invoice_number} ${inv.patient_name}: ${payment.method} ${Number(payment.amount).toFixed(2)} received by ${payment.received_by}`);
   });
   res.json(loadInvoice(id));
 });

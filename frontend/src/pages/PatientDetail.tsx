@@ -119,11 +119,11 @@ export default function PatientDetail() {
           <>
             <div className="card-head"><h2>Appointments</h2><Link className="btn primary" to={`/appointments/new?patient_id=${p.id}`}>+ Appointment</Link></div>
             <table className="hover">
-              <thead><tr><th>Date</th><th>Type</th><th>Reason</th><th>Status</th></tr></thead>
+              <thead><tr><th>Date</th><th>Surgery</th><th>Type</th><th>Reason</th><th>Status</th></tr></thead>
               <tbody>
                 {appointments.data?.slice().reverse().map((a) => (
                   <tr key={a.id} onClick={() => navigate(`/appointments/${a.id}`)}>
-                    <td>{fmtDateTime(a.start_time)}</td><td>{label(a.appointment_type)}</td><td>{a.reason ?? "—"}</td><td><Badge value={a.status} /></td>
+                    <td>{fmtDateTime(a.start_time)}</td><td>{a.location_name}</td><td>{label(a.appointment_type)}</td><td>{a.reason ?? "—"}</td><td><Badge value={a.status} /></td>
                   </tr>
                 ))}
               </tbody>

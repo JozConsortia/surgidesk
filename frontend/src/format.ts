@@ -27,6 +27,8 @@ export const fmtMoney = (amount: number, currency = "R") =>
 export const label = (value: string | null | undefined) =>
   value === "eft" ? "EFT" : value ? value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : "—";
 
+export const roleLabel = (role: "doctor" | "assistant") => (role === "doctor" ? "Super Admin" : "Receptionist");
+
 /** Local date as yyyy-mm-dd (for <input type="date">). */
 export const todayISO = () => {
   const d = new Date();

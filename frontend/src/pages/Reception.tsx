@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, useApi } from "../api";
+import AwayBanner from "../components/AwayBanner";
 import { Badge, ErrorBox, Loading, Section } from "../components/Fields";
+import WhatsApp from "../components/WhatsApp";
 import { useApp } from "../context";
 import { fmtMoney, fmtTime, label, shiftDate, todayISO } from "../format";
 import type { DeskAppointment, FrontDeskDay } from "../types";
+import { REMINDER_MESSAGE, fillMessage } from "../whatsapp";
 
 const REFRESH_MS = 30_000;
 
 const minutesSince = (value: string) => Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60_000));
 
-export default function FrontDesk() {
+export default function Reception() {
   const { settings } = useApp();
   const [date, setDate] = useState(todayISO());
   const { data, error, reload } = useApi<FrontDeskDay>(`/frontdesk?date=${date}`);
@@ -56,7 +59,7 @@ export default function FrontDesk() {
   return (
     <>
       <header className="page-head">
-        <h1>Front desk</h1>
+        <h1>Receptionist</h1>
         <div className="actions">
           <Link className="btn" to="/patients/new">+ New patient</Link>
           <Link className="btn" to="/invoices/new">+ Invoice</Link>
@@ -68,6 +71,7 @@ export default function FrontDesk() {
         <button className={`btn ${date === shiftDate(today, 1) ? "primary" : ""}`} onClick={() => setDate(shiftDate(today, 1))}>Tomorrow</button>
         <label>Date <input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} /></label>
       </div>
+      <AwayBanner />
       <ErrorBox error={actionError ?? error} />
       {!day ? (
         !error && <Loading />
@@ -93,7 +97,7 @@ export default function FrontDesk() {
                         <td className="nowrap"><Link to={`/appointments/${a.id}`}>{fmtTime(a.start_time)}</Link></td>
                         <td>
                           <Link to={`/patients/${a.patient_id}`}><strong>{a.patient_name}</strong></Link>
-                          <div className="muted small">{a.file_number} · {label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
+                          <div className="muted small">{a.file_number} · {a.location_name} · {label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
                         </td>
                         <td className="nowrap">
                           {a.phone ? <a href={`tel:${a.phone.replace(/\s/g, "")}`}>{a.phone}</a> : "—"}
@@ -102,6 +106,9 @@ export default function FrontDesk() {
                               <input type="checkbox" checked={!!a.confirmed} onChange={(e) => change(a, { confirmed: e.target.checked })} />
                               Confirmed
                             </label>
+                          )}
+                          {a.status === "booked" && !a.confirmed && !a.doctor_away && a.phone && (
+                            <WhatsApp patientId={a.patient_id} phone={a.phone} message={fillMessage(REMINDER_MESSAGE, a, settings.practice_name)} text="WhatsApp reminder" />
                           )}
                         </td>
                         <td>
@@ -127,6 +134,7 @@ export default function FrontDesk() {
                         </td>
                         <td className="nowrap">
                           <Badge value={a.status} />
+                          {!!a.doctor_away && (a.status === "booked" || a.status === "arrived") && <div className="alert-text small">Doctor unavailable</div>}
                           {a.status === "arrived" && a.arrived_at && date === today && <div className="waiting small">Waiting {minutesSince(a.arrived_at)} min</div>}
                         </td>
                         <td className="right nowrap">

@@ -45,6 +45,20 @@ export const settingsSchema = z.object({
   banking_details: optStr,
   currency: z.preprocess(blank, z.string().trim().nullable()).transform((v) => v ?? "R"),
   invoice_footer: optStr,
+  travel_minutes: z.coerce.number().int().min(0).max(600).optional(),
+});
+
+export const locationSchema = z.object({
+  name: reqStr,
+  address: optStr,
+  days: z.string().regex(/^[0-6]{0,7}$/).default(""),
+  active: z.boolean().default(true),
+});
+
+export const unavailabilitySchema = z.object({
+  start_time: dateTime,
+  end_time: dateTime,
+  reason: optStr,
 });
 
 export const patientSchema = z.object({
@@ -68,7 +82,9 @@ export const patientSchema = z.object({
 export const appointmentSchema = z.object({
   patient_id: id,
   start_time: dateTime,
-  duration_minutes: z.coerce.number().int().positive().default(30),
+  duration_minutes: z.coerce.number().int().positive().max(720, "must be 12 hours or less").default(30),
+  // Left out: the first open surgery
+  location_id: z.preprocess(blank, z.coerce.number().int().positive().nullable()),
   appointment_type: z.enum(["consultation", "follow_up", "procedure", "other"]).default("consultation"),
   status: z.enum(["booked", "arrived", "completed", "cancelled", "no_show"]).default("booked"),
   reason: optStr,
@@ -77,11 +93,15 @@ export const appointmentSchema = z.object({
 
 const appointmentStatus = appointmentSchema.shape.status.removeDefault();
 
-/** The quick actions on the front-desk screen; only the fields sent are changed. */
+/** Saving the booking form; the doctor can override a conflict. */
+export const bookingSchema = appointmentSchema.extend({ override: z.boolean().default(false) });
+
+/** The quick actions on the Receptionist screen; only the fields sent are changed. */
 export const deskSchema = z.object({
   status: appointmentStatus.optional(),
   confirmed: z.boolean().optional(),
   cover_status: z.enum(["unchecked", "verified", "problem"]).optional(),
+  notice_status: z.enum(["none", "notified", "no_answer"]).optional(),
   cover_reference: z.string().trim().max(200).nullable().optional(),
 });
 
@@ -115,6 +135,37 @@ export const paymentSchema = z.object({
   amount: z.coerce.number().min(0.01, "must be more than 0"),
   method: z.enum(["cash", "card", "eft", "medical_aid"]),
   reference: optStr,
+});
+
+// Counts come from text inputs: "" must be refused, not read as 0.
+const wholeNumber = z.preprocess(
+  (v) => (blank(v) === null ? NaN : v),
+  z.coerce.number({ invalid_type_error: "must be a whole number" }).int("must be a whole number").min(0, "cannot be negative").max(1_000_000),
+);
+/** An optional number: left empty means 0. */
+const count = z.preprocess((v) => blank(v) ?? 0, wholeNumber);
+
+export const stockItemUpdateSchema = z.object({
+  name: reqStr,
+  unit: z.preprocess(blank, z.string().trim().max(40).nullable()).transform((v) => v ?? "each"),
+  reorder_level: count,
+  active: z.boolean().optional(),
+});
+
+/** A new item, with what is on the shelf at one surgery. */
+export const stockItemSchema = stockItemUpdateSchema.omit({ active: true }).extend({ location_id: id, quantity: count });
+
+export const stockMovementSchema = z.object({
+  location_id: id,
+  kind: z.enum(["received", "used", "written_off"]),
+  quantity: wholeNumber.refine((n) => n > 0, "must be more than 0"),
+  note: optStr,
+});
+
+export const stockTakeSchema = z.object({
+  location_id: id,
+  note: optStr,
+  lines: z.array(z.object({ item_id: id, expected: wholeNumber, counted: wholeNumber })).min(1, "count at least one item"),
 });
 
 export type InvoiceInput = z.infer<typeof invoiceSchema>;

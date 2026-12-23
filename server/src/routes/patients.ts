@@ -68,11 +68,13 @@ patientsRouter.get("/:id", (req, res) => {
 
 patientsRouter.put("/:id", (req, res) => {
   const id = idParam(req.params.id);
-  loadPatient(id);
-  const data = parse(patientSchema, req.body);
+  const existing = loadPatient(id);
+  const data = forRole(res, parse(patientSchema, req.body));
+  const changed = Object.keys(data).filter((key) => data[key] !== existing[key]);
   transaction(() => {
-    update("patients", id, forRole(res, data));
-    audit(res, "update", "patient", id, `${data.first_name} ${data.last_name}`);
+    update("patients", id, data);
+    // Field names only: the values themselves stay out of the audit trail.
+    audit(res, "update", "patient", id, `${data.first_name} ${data.last_name}: ${changed.join(", ").replace(/_/g, " ") || "no changes"}`);
   });
   res.json(patientOut(res, loadPatient(id)));
 });

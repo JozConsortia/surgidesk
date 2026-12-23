@@ -6,8 +6,8 @@ import { audit, parse, round2, todayISO } from "../util.js";
 
 export const miscRouter = Router();
 
-const APPOINTMENTS = `SELECT a.*, p.first_name || ' ' || p.last_name AS patient_name
-                      FROM appointments a JOIN patients p ON p.id = a.patient_id`;
+const APPOINTMENTS = `SELECT a.*, p.first_name || ' ' || p.last_name AS patient_name, l.name AS location_name
+                      FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN locations l ON l.id = a.location_id`;
 
 const INVOICE_TOTAL = "(SELECT COALESCE(SUM(quantity * unit_price), 0) FROM invoice_items WHERE invoice_id = i.id)";
 

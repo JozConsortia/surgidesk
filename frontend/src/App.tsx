@@ -6,7 +6,8 @@ import Layout from "./components/Layout";
 import type { PracticeSettings, User } from "./types";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import FrontDesk from "./pages/FrontDesk";
+import Reception from "./pages/Reception";
+import Receptionists from "./pages/Receptionists";
 import Patients from "./pages/Patients";
 import PatientForm from "./pages/PatientForm";
 import PatientDetail from "./pages/PatientDetail";
@@ -16,6 +17,8 @@ import AppointmentForm from "./pages/AppointmentForm";
 import Invoices from "./pages/Invoices";
 import InvoiceForm from "./pages/InvoiceForm";
 import InvoicePrint from "./pages/InvoicePrint";
+import Unavailable from "./pages/Unavailable";
+import Stock from "./pages/Stock";
 import Settings from "./pages/Settings";
 
 export default function App() {
@@ -70,8 +73,8 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route element={<Layout />}>
-          <Route index element={isDoctor ? <Dashboard /> : <Navigate to="/front-desk" replace />} />
-          <Route path="front-desk" element={<FrontDesk />} />
+          <Route index element={isDoctor ? <Dashboard /> : <Navigate to="/receptionist" replace />} />
+          <Route path="receptionist" element={<Reception />} />
           <Route path="patients" element={<Patients />} />
           <Route path="patients/new" element={<PatientForm />} />
           <Route path="patients/:id" element={<PatientDetail />} />
@@ -81,10 +84,13 @@ export default function App() {
           <Route path="appointments" element={<Appointments />} />
           <Route path="appointments/new" element={<AppointmentForm />} />
           <Route path="appointments/:id" element={<AppointmentForm />} />
+          <Route path="unavailable" element={<Unavailable />} />
+          <Route path="stock" element={<Stock />} />
           <Route path="invoices" element={<Invoices />} />
           <Route path="invoices/new" element={<InvoiceForm />} />
           <Route path="invoices/:id" element={<InvoiceForm />} />
           <Route path="invoices/:id/print" element={<InvoicePrint />} />
+          {isDoctor && <Route path="monitor" element={<Receptionists />} />}
           <Route path="settings" element={<Settings />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

@@ -17,6 +17,7 @@ export default function Appointments() {
   const setStatus = async (a: Appointment, status: string) => {
     try {
       await api(`/appointments/${a.id}/desk`, { method: "PATCH", body: { status } });
+      setActionError(null);
       reload();
     } catch (e) {
       setActionError((e as Error).message);
@@ -68,7 +69,7 @@ export default function Appointments() {
                     </td>
                     <td onClick={() => navigate(`/appointments/${a.id}`)}>
                       <strong>{a.patient_name}</strong>
-                      <div className="muted small">{label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
+                      <div className="muted small">{a.location_name} · {label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
                     </td>
                     <td><Badge value={a.status} /></td>
                     <td className="right">

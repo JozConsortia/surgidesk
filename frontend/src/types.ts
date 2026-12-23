@@ -12,6 +12,23 @@ export interface StaffMember {
   active: number;
 }
 
+export interface StaffDay extends StaffMember {
+  last_login: string | null;
+  failed_logins: number;
+  patients: number;
+  bookings: number;
+  check_ins: number;
+  invoices: number;
+  received: number;
+  cash: number;
+}
+
+export interface StaffActivity {
+  date: string;
+  people: StaffDay[];
+  entries: (AuditEntry & { full_name: string })[];
+}
+
 export interface PracticeSettings {
   practice_name: string;
   doctor_name: string | null;
@@ -23,6 +40,15 @@ export interface PracticeSettings {
   banking_details: string | null;
   currency: string;
   invoice_footer: string | null;
+  travel_minutes: number;
+}
+
+export interface Location {
+  id: number;
+  name: string;
+  address: string | null;
+  days: string;
+  active: number;
 }
 
 export interface Patient {
@@ -63,10 +89,31 @@ export interface Appointment {
   arrived_at: string | null;
   cover_status: string;
   cover_reference: string | null;
+  location_id: number;
+  location_name: string;
+  notice_status: string;
 }
 
-/** An appointment with what the front desk needs to know about the patient. */
+export interface AffectedAppointment extends Appointment {
+  first_name: string;
+  phone: string | null;
+}
+
+/** Time the doctor is away, with the patients still booked then. */
+export interface Unavailability {
+  id: number;
+  start_time: string;
+  end_time: string;
+  reason: string | null;
+  created_by: string;
+  appointments: AffectedAppointment[];
+}
+
+/** An appointment with what the receptionist needs to know about the patient. */
 export interface DeskAppointment extends Appointment {
+  first_name: string;
+  location_address: string | null;
+  doctor_away: number;
   file_number: string | null;
   phone: string | null;
   medical_aid_name: string | null;
@@ -89,6 +136,34 @@ export interface FrontDeskDay {
   date: string;
   appointments: DeskAppointment[];
   payments: (Payment & { invoice_number: string | null; patient_name: string })[];
+}
+
+export interface StockItem {
+  id: number;
+  name: string;
+  unit: string;
+  reorder_level: number;
+  active: number;
+  quantity: number;
+}
+
+export interface StockMovement {
+  id: number;
+  item_name: string;
+  unit: string;
+  kind: string;
+  change: number;
+  note: string | null;
+  person: string;
+  created_at: string;
+}
+
+export interface StockTake {
+  id: number;
+  note: string | null;
+  person: string;
+  created_at: string;
+  lines: { item_id: number; item_name: string; unit: string; expected: number; counted: number }[];
 }
 
 export interface ClinicalNote {

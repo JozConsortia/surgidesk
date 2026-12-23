@@ -6,7 +6,7 @@ import { ErrorBox, Input, Section } from "./Fields";
 
 const blank = { full_name: "", username: "", password: "" };
 
-/** Front-desk logins, managed by the doctor. */
+/** Receptionist logins, managed by the doctor. */
 export default function Staff({ onChange }: { onChange: () => void }) {
   const { data, error: loadError, reload } = useApi<StaffMember[]>("/staff");
   const { form, setForm, set } = useForm(blank);
@@ -45,9 +45,9 @@ export default function Staff({ onChange }: { onChange: () => void }) {
   };
 
   return (
-    <Section title="Front-desk assistants">
+    <Section title="Receptionist logins">
       <p className="muted">
-        Assistants register patients, manage appointments, and handle invoices and payments. They can't see clinical notes,
+        Receptionists register patients, manage appointments and stock, and handle invoices and payments. They can't see clinical notes,
         allergies, conditions or medications. Give each person their own login.
       </p>
       <ErrorBox error={error ?? loadError} />
@@ -79,12 +79,12 @@ export default function Staff({ onChange }: { onChange: () => void }) {
           <button type="button" className="btn" onClick={() => setResetting(null)}>Cancel</button>
         </form>
       )}
-      <h3>Add an assistant</h3>
+      <h3>Add a receptionist</h3>
       <form className="pay-form" onSubmit={add}>
         <Input label="Full name" value={form.full_name} onChange={set("full_name")} required />
         <Input label="Username" value={form.username} onChange={set("username")} required />
         <Input label="Password (min. 8)" type="password" value={form.password} onChange={set("password")} required />
-        <button className="btn primary">Add assistant</button>
+        <button className="btn primary">Add receptionist</button>
       </form>
     </Section>
   );

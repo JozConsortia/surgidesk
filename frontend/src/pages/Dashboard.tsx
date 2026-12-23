@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useApi } from "../api";
+import AwayBanner from "../components/AwayBanner";
 import { Badge, ErrorBox, Loading, Section } from "../components/Fields";
 import { useApp } from "../context";
 import { fmtDateTime, fmtMoney, fmtTime, label } from "../format";
@@ -14,7 +15,7 @@ function AppointmentRows({ items, showDate }: { items: Appointment[]; showDate?:
             <td className="nowrap">{showDate ? fmtDateTime(a.start_time) : fmtTime(a.start_time)}</td>
             <td>
               <Link to={`/patients/${a.patient_id}`}>{a.patient_name}</Link>
-              <div className="muted small">{label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
+              <div className="muted small">{a.location_name} · {label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
             </td>
             <td><Badge value={a.status} /></td>
             <td><Link to={`/appointments/${a.id}`}>Open</Link></td>
@@ -43,6 +44,7 @@ export default function Dashboard() {
           <Link className="btn primary" to="/patients/new">+ New patient</Link>
         </div>
       </header>
+      <AwayBanner />
       <ErrorBox error={error} />
       {loading || !data ? (
         <Loading />

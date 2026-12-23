@@ -149,7 +149,9 @@ dd { margin: 0; }
 .login { width: 360px; text-align: center; display: flex; flex-direction: column; gap: 12px; padding: 32px; }
 .login .field { text-align: left; }
 
-/* ---------- Front desk ---------- */
+/* ---------- Receptionist ---------- */
+.away-banner { background: var(--warn-bg); color: var(--warn); border: 1px solid #f3d3a0; font-weight: 600; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+.toolbar .check input { width: 18px; }
 .btn.small { padding: 4px 10px; font-size: 0.85rem; }
 .table-scroll { overflow-x: auto; }
 .desk td { vertical-align: middle; }
@@ -161,6 +163,13 @@ dd { margin: 0; }
 .pay-form { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
 .pay-form .field { width: 180px; }
 .pay-form .btn, .staff-actions .btn { white-space: nowrap; }
+
+/* ---------- Stock ---------- */
+.count-input { width: 100px; text-align: right; }
+.form-actions { margin-top: 14px; align-items: center; }
+.row-actions { justify-content: flex-end; }
+.past-take { border-top: 1px solid var(--border); padding: 10px 0; }
+.past-take summary { cursor: pointer; }
 
 /* ---------- Printable documents ---------- */
 .print-bar { display: flex; justify-content: space-between; margin-bottom: 14px; max-width: 210mm; }
