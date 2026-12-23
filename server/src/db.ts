@@ -9,7 +9,27 @@ CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY,
   username TEXT NOT NULL UNIQUE,
   full_name TEXT NOT NULL,
-  password_hash TEXT NOT NULL
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'assistant',
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+-- The surgeries the doctor works at. days holds weekday digits (0 = Sunday); empty means any day.
+CREATE TABLE IF NOT EXISTS locations (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  address TEXT,
+  days TEXT NOT NULL DEFAULT '',
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS unavailability (
+  id INTEGER PRIMARY KEY,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  reason TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
 );
 
 CREATE TABLE IF NOT EXISTS practice_settings (
@@ -18,7 +38,8 @@ CREATE TABLE IF NOT EXISTS practice_settings (
   doctor_name TEXT, qualifications TEXT, practice_number TEXT, address TEXT,
   phone TEXT, email TEXT, banking_details TEXT,
   currency TEXT NOT NULL DEFAULT 'R',
-  invoice_footer TEXT
+  invoice_footer TEXT,
+  travel_minutes INTEGER NOT NULL DEFAULT 30
 );
 
 CREATE TABLE IF NOT EXISTS patients (
@@ -39,7 +60,13 @@ CREATE TABLE IF NOT EXISTS appointments (
   duration_minutes INTEGER NOT NULL DEFAULT 30,
   appointment_type TEXT NOT NULL DEFAULT 'consultation',
   status TEXT NOT NULL DEFAULT 'booked',
-  reason TEXT, notes TEXT
+  reason TEXT, notes TEXT,
+  confirmed INTEGER NOT NULL DEFAULT 0,
+  arrived_at TEXT,
+  cover_status TEXT NOT NULL DEFAULT 'unchecked',
+  cover_reference TEXT,
+  location_id INTEGER REFERENCES locations(id),
+  notice_status TEXT NOT NULL DEFAULT 'none'
 );
 
 CREATE TABLE IF NOT EXISTS clinical_notes (
@@ -71,6 +98,18 @@ CREATE TABLE IF NOT EXISTS invoice_items (
   unit_price REAL NOT NULL DEFAULT 0
 );
 
+-- Every payment received. invoices.amount_paid is kept equal to the sum of these.
+CREATE TABLE IF NOT EXISTS payments (
+  id INTEGER PRIMARY KEY,
+  invoice_id INTEGER NOT NULL REFERENCES invoices(id),
+  paid_on TEXT NOT NULL,
+  amount REAL NOT NULL,
+  method TEXT NOT NULL,
+  reference TEXT,
+  received_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY,
   timestamp TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
@@ -81,11 +120,85 @@ CREATE TABLE IF NOT EXISTS audit_log (
   summary TEXT
 );
 
+CREATE TABLE IF NOT EXISTS stock_items (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  unit TEXT NOT NULL DEFAULT 'each',
+  reorder_level INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS stock_takes (
+  id INTEGER PRIMARY KEY,
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  note TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
+CREATE TABLE IF NOT EXISTS stock_take_lines (
+  stock_take_id INTEGER NOT NULL REFERENCES stock_takes(id),
+  item_id INTEGER NOT NULL REFERENCES stock_items(id),
+  expected INTEGER NOT NULL,
+  counted INTEGER NOT NULL,
+  PRIMARY KEY (stock_take_id, item_id)
+);
+
+-- Every change in stock. The quantity of an item at a surgery is the sum of its changes there.
+CREATE TABLE IF NOT EXISTS stock_movements (
+  id INTEGER PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES stock_items(id),
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  kind TEXT NOT NULL,
+  change INTEGER NOT NULL,
+  note TEXT,
+  stock_take_id INTEGER REFERENCES stock_takes(id),
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_stock_movement ON stock_movements(location_id, item_id);
 CREATE INDEX IF NOT EXISTS idx_appt_start ON appointments(start_time);
 CREATE INDEX IF NOT EXISTS idx_invoice_patient ON invoices(patient_id);
+CREATE INDEX IF NOT EXISTS idx_payment_invoice ON payments(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_payment_date ON payments(paid_on);
 
 INSERT OR IGNORE INTO practice_settings (id) VALUES (1);
+INSERT INTO locations (name) SELECT 'Main surgery' WHERE NOT EXISTS (SELECT 1 FROM locations);
 `);
+
+/** Upgrade databases created before receptionist logins were added. */
+function migrate() {
+  const has = (table: string, column: string) =>
+    db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+
+  if (!has("users", "role")) {
+    // Every login that existed before roles is the doctor's.
+    db.exec(`ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'assistant';
+             ALTER TABLE users ADD COLUMN active INTEGER NOT NULL DEFAULT 1;
+             UPDATE users SET role = 'doctor';`);
+  }
+  if (!has("appointments", "confirmed")) {
+    db.exec(`ALTER TABLE appointments ADD COLUMN confirmed INTEGER NOT NULL DEFAULT 0;
+             ALTER TABLE appointments ADD COLUMN arrived_at TEXT;
+             ALTER TABLE appointments ADD COLUMN cover_status TEXT NOT NULL DEFAULT 'unchecked';
+             ALTER TABLE appointments ADD COLUMN cover_reference TEXT;`);
+  }
+  if (!has("appointments", "location_id")) {
+    db.exec(`ALTER TABLE appointments ADD COLUMN location_id INTEGER REFERENCES locations(id);
+             ALTER TABLE appointments ADD COLUMN notice_status TEXT NOT NULL DEFAULT 'none';
+             UPDATE appointments SET location_id = (SELECT MIN(id) FROM locations);`);
+  }
+  if (!has("practice_settings", "travel_minutes")) {
+    db.exec("ALTER TABLE practice_settings ADD COLUMN travel_minutes INTEGER NOT NULL DEFAULT 30;");
+  }
+  // Carry over amounts recorded before payments were itemised.
+  db.exec(`INSERT INTO payments (invoice_id, paid_on, amount, method, reference, received_by)
+           SELECT id, issue_date, amount_paid, 'other', 'Recorded before payment history', 'system'
+           FROM invoices i
+           WHERE amount_paid > 0 AND NOT EXISTS (SELECT 1 FROM payments WHERE invoice_id = i.id)`);
+}
+transaction(migrate);
 
 export type Row = Record<string, unknown>;
 

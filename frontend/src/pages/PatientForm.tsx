@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { ErrorBox, Input, Section, Select, TextArea, opts } from "../components/Fields";
+import { useIsDoctor } from "../context";
 import type { Patient } from "../types";
 import { toForm, useForm } from "../useForm";
 
@@ -14,6 +15,7 @@ const empty = {
 export default function PatientForm() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const isDoctor = useIsDoctor();
   const { form, setForm, set } = useForm(empty);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -66,13 +68,13 @@ export default function PatientForm() {
         </div>
       </Section>
 
-      <Section title="Medical background">
+      {isDoctor && <Section title="Medical background">
         <div className="form-grid">
           <TextArea label="Allergies" value={form.allergies} onChange={set("allergies")} rows={2} />
           <TextArea label="Chronic conditions / Past history" value={form.chronic_conditions} onChange={set("chronic_conditions")} />
           <TextArea label="Current medications" value={form.current_medications} onChange={set("current_medications")} />
         </div>
-      </Section>
+      </Section>}
 
       <Section title="Emergency contact">
         <div className="form-grid">

@@ -2,28 +2,22 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useApi } from "../api";
 import { Badge, ErrorBox, Loading } from "../components/Fields";
-import { fmtTime, label, todayISO } from "../format";
+import { fmtTime, label, shiftDate, todayISO } from "../format";
 import type { Appointment } from "../types";
 
 const STATUSES = ["booked", "arrived", "completed", "cancelled", "no_show"];
 
-function shift(iso: string, days: number) {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() + days);
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-}
-
 export default function Appointments() {
   const navigate = useNavigate();
   const [from, setFrom] = useState(todayISO());
-  const [to, setTo] = useState(shift(todayISO(), 6));
+  const [to, setTo] = useState(shiftDate(todayISO(), 6));
   const { data, error, loading, reload } = useApi<Appointment[]>(`/appointments?date_from=${from}&date_to=${to}`);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const setStatus = async (a: Appointment, status: string) => {
     try {
-      await api(`/appointments/${a.id}`, { method: "PUT", body: { ...a, status } });
+      await api(`/appointments/${a.id}/desk`, { method: "PATCH", body: { status } });
+      setActionError(null);
       reload();
     } catch (e) {
       setActionError((e as Error).message);
@@ -31,8 +25,8 @@ export default function Appointments() {
   };
 
   const move = (days: number) => {
-    setFrom(shift(from, days));
-    setTo(shift(to, days));
+    setFrom(shiftDate(from, days));
+    setTo(shiftDate(to, days));
   };
 
   // Group appointments by day
@@ -53,7 +47,7 @@ export default function Appointments() {
         <label>From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         <button className="btn" onClick={() => move(7)}>Next week →</button>
-        <button className="btn" onClick={() => { setFrom(todayISO()); setTo(shift(todayISO(), 6)); }}>This week</button>
+        <button className="btn" onClick={() => { setFrom(todayISO()); setTo(shiftDate(todayISO(), 6)); }}>This week</button>
       </div>
       <ErrorBox error={error ?? actionError} />
       {loading && !data ? (
@@ -75,7 +69,7 @@ export default function Appointments() {
                     </td>
                     <td onClick={() => navigate(`/appointments/${a.id}`)}>
                       <strong>{a.patient_name}</strong>
-                      <div className="muted small">{label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
+                      <div className="muted small">{a.location_name} · {label(a.appointment_type)} {a.reason && `· ${a.reason}`}</div>
                     </td>
                     <td><Badge value={a.status} /></td>
                     <td className="right">

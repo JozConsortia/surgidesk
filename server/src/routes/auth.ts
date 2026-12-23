@@ -9,15 +9,19 @@ export const authRouter = Router();
 authRouter.post("/login", (req, res) => {
   const { username, password } = parse(loginSchema, req.body);
   const user = get<User>("SELECT * FROM users WHERE username = :username", { username });
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  // Attribute sign-in attempts to the login being used, so the doctor can see them.
+  res.locals.user = user;
+  if (!user || !user.active || !verifyPassword(password, user.password_hash)) {
+    if (user) audit(res, "login_failed", "session", null, user.active ? "Wrong password" : "This login is disabled");
     throw new HttpError(401, "Incorrect username or password");
   }
+  audit(res, "login", "session", null);
   res.json({ access_token: createToken(user), token_type: "bearer" });
 });
 
 authRouter.get("/me", requireAuth, (_req, res) => {
-  const { id, username, full_name } = res.locals.user as User;
-  res.json({ id, username, full_name });
+  const { id, username, full_name, role } = res.locals.user as User;
+  res.json({ id, username, full_name, role });
 });
 
 authRouter.post("/change-password", requireAuth, (req, res) => {

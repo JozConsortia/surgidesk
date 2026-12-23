@@ -1,11 +1,16 @@
 import { NavLink, Outlet } from "react-router-dom";
 import { useApp } from "../context";
+import { roleLabel } from "../format";
 
 const links = [
-  { to: "/", label: "Dashboard", end: true },
+  { to: "/", label: "Dashboard", end: true, doctorOnly: true },
+  { to: "/receptionist", label: "Receptionist" },
   { to: "/patients", label: "Patients" },
   { to: "/appointments", label: "Appointments" },
+  { to: "/unavailable", label: "Doctor unavailable" },
   { to: "/invoices", label: "Billing" },
+  { to: "/stock", label: "Stock" },
+  { to: "/monitor", label: "Monitor receptionists", doctorOnly: true },
   { to: "/settings", label: "Settings" },
 ];
 
@@ -22,14 +27,14 @@ export default function Layout() {
           </div>
         </div>
         <nav>
-          {links.map((l) => (
+          {links.filter((l) => !l.doctorOnly || user.role === "doctor").map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end}>
               {l.label}
             </NavLink>
           ))}
         </nav>
         <div className="sidebar-foot">
-          <span>{user.full_name}</span>
+          <span>{user.full_name} · {roleLabel(user.role)}</span>
           <button className="link" onClick={logout}>
             Sign out
           </button>

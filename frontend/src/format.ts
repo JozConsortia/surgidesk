@@ -25,7 +25,9 @@ export const fmtMoney = (amount: number, currency = "R") =>
   `${currency} ${amount.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const label = (value: string | null | undefined) =>
-  value ? value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : "—";
+  value === "eft" ? "EFT" : value ? value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()) : "—";
+
+export const roleLabel = (role: "doctor" | "assistant") => (role === "doctor" ? "Super Admin" : "Receptionist");
 
 /** Local date as yyyy-mm-dd (for <input type="date">). */
 export const todayISO = () => {
@@ -33,6 +35,14 @@ export const todayISO = () => {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
 };
+
+/** Move a yyyy-mm-dd date by a number of days. */
+export function shiftDate(iso: string, days: number) {
+  const d = new Date(`${iso}T00:00:00`);
+  d.setDate(d.getDate() + days);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
 
 /** Trim a backend datetime to what <input type="datetime-local"> expects. */
 export const toLocalInput = (value: string | null | undefined) => (value ? value.slice(0, 16) : "");
